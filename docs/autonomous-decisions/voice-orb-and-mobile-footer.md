@@ -52,3 +52,13 @@ Evidence: target-host sources fetched under `/tmp/handsfree-host-contract/` (`pl
 Choice: require normal-list verification with automatic or pinned bundled selection. Document one-time recovery for an obsolete pin: `bb settings ui set sidebar.threadListProvider thread-list/thread-list`. Do not run it automatically, migrate preferences, retain a replacement registration, or change BB. The current user already pinned standard.
 Consequence: removal fixes the plugin registration, but users retaining the obsolete explicit pin must switch provider once. This supersedes the earlier specification/challenge assumption of automatic recovery for that pin.
 
+### Overlay stacking and verification fidelity
+
+Question: how does the draggable orb remain reachable over normal host chrome?
+Evidence: target BB 0.46.1 sidebar uses layer 10; shared host menus/dialogs use layer 50. An actual-CSS browser fixture reproduced the orb becoming covered when dragged onto the sidebar. App-overlay host wrappers do not assign a layer.
+Choice: place the pointer-transparent overlay root at layer 40. The same hit-test regression turns green; controls remain reachable, blank areas pass through, and host layer 50 retains precedence. Do not change BB or copy its sidebar.
+Consequence: host stacking is an explicit tested integration contract. The harness uses real scoped-CSS host wrappers; its simulated host shell and fake voice states remain distinct from native-device verification.
+
+### Git and build environment
+
+Child workspaces expose Git metadata read-only, so implementers produced verified file changes and the orchestrator made commits/integration. The standalone plugin uses its npm tasks because it has no Turbo configuration. An explicit-workdir shell resolves an older bb 0.44.0 launcher; final artifacts were rebuilt using the absolute current `$BB_CLI`, and metadata confirms BB 0.46.1 / SDK 0.6.49. Final browser acceptance was repeated with those artifacts.

@@ -1,6 +1,6 @@
 # Voice orb and mobile footer specification
 
-Status: ready for independent challenge before implementation. Authority: [autonomous decisions](./autonomous-decisions/voice-orb-and-mobile-footer.md). Work starts at upstream `478ec216a500384b96ddf4df49fc8cf2dec23aa5` on `feat/voice-orb-and-mobile-footer`. Related report: [issue #41](https://github.com/swairshah/bb-handsfree/issues/41). Terms: [glossary](../GLOSSARY.md).
+Status: implemented, independently reviewed, integrated and locally verified. See [verification](./voice-orb-and-mobile-footer-verification.md). Authority: [autonomous decisions](./autonomous-decisions/voice-orb-and-mobile-footer.md). Work starts at upstream `478ec216a500384b96ddf4df49fc8cf2dec23aa5` on `feat/voice-orb-and-mobile-footer`. Related report: [issue #41](https://github.com/swairshah/bb-handsfree/issues/41). Terms: [glossary](../GLOSSARY.md).
 
 ## Problem and outcome
 

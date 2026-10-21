@@ -99,3 +99,7 @@ sidebar pass-through and layer-50 precedence. The eight focused orb tests and
 `git diff --check` also passed. These are Chrome fixture checks against actual
 plugin UI/built CSS, supported by exact target-host source evidence; they do not
 claim a production installation or native-host end-to-end verification.
+
+## Final integration acceptance
+
+The integration branch passes all 95 tests, typecheck and explicit BB 0.46.1 plugin build. Build metadata confirms SDK 0.6.49. The final actual-component Chrome rerun passes 52 component assertions and four stacking/hit-test assertions using the final built CSS. Standards, Spec and a fresh integration review have no unresolved findings. Screenshots show simulated voice state. See [verification evidence and limits](./voice-orb-and-mobile-footer-verification.md). Both tickets are complete locally; installation, publication and native/live-audio verification are outside this completed development run.
