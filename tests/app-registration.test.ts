@@ -7,7 +7,7 @@ import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 
-test("the actual app registers drawer surfaces only on mobile clients", async () => {
+test("the actual app preserves standard threads and registers persistent runtime with mobile-only footer controls", async () => {
   // Bundle source only to handle CSS/TSX, retaining the real SDK registration
   // harness and all actual app registration code. No microphone is started.
   const directory = mkdtempSync(join(process.cwd(), ".handsfree-registration-test-"));
@@ -24,6 +24,17 @@ test("the actual app registers drawer surfaces only on mobile clients", async ()
       const app = await loadPluginApp(() => import(`${pathToFileURL(file).href}?mobile=${mobile}`));
       const page = app.navPanels.find(panel => panel.id === "sessions");
       assert.ok(page);
+      assert.equal(app.appOverlays.length, 1);
+      assert.equal(app.threadLists.length, 0);
+      assert.equal(app.experimentalSidebarFooterItems.length, mobile ? 1 : 0);
+      if (mobile) {
+        const footer = app.experimentalSidebarFooterItems[0];
+        assert.equal(footer.kind, "disclosure");
+        assert.equal(footer.label, "Handsfree");
+        assert.equal(footer.icon, "AudioLines");
+      }
+      assert.equal(app.composerCustomizations[0]?.actions?.[0]?.id, "voice-agent");
+      assert.equal(app.contentScripts[0]?.id, "aide-voice-lifecycle");
       assert.equal(page.fixedTabs?.length ?? 0, mobile ? 1 : 0);
       assert.equal(app.threadPanelActions.some(action => action.id === "thread-workspace"), mobile);
     }

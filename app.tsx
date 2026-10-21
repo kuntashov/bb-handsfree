@@ -8,18 +8,16 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   definePluginApp,
-  experimental_useSidebarThreadActions,
   useBbContext,
   useBbNavigate,
   useComposer,
-  useComposerView,
-  useRealtime,
   useRpc,
 } from "@get-bb/plugin-sdk/app";
-import type { PluginThreadListProps } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
 import { clientDescriptor } from "./shared/client-identity";
 import { voiceAgent } from "./voice/agent";
+import { VoiceAppOverlay } from "./ui/voice-app-overlay";
+import { VoiceControls } from "./ui/voice-controls";
 import { SessionsPanel } from "./ui/sessions-panel";
 import { viewWorkspace } from "./shared/view-workspace";
 import { COMPANION_TAB, CompanionTab, THREAD_WORKSPACE_ACTION } from "./ui/companion";
@@ -28,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { AUDIO_DEVICE_STORAGE_KEY } from "./shared/audio-devices";
 import { MicIcon, StopIcon, WaveformIcon, useCallElapsed } from "./ui/voice-chrome";
 import { matchShortcut, shortcutLabel } from "./shared/shortcuts";
-import { MAC, SHORTCUT_STORAGE_KEY, shortcutStore, useShortcutSync, useShortcuts } from "./shared/shortcut-store";
+import { MAC, SHORTCUT_STORAGE_KEY, shortcutStore, useShortcuts } from "./shared/shortcut-store";
 import "./app.css";
 
 function AideVoiceButton() {
@@ -38,10 +36,10 @@ function AideVoiceButton() {
   // The route has no thread/project on the New thread screen, but the
   // composer scope knows we're composing a new thread and which project is
   // selected — without this the agent sees an empty context there.
-  const { scope } = useComposerView();
+  const { scope } = composer;
   const onNewThreadScreen = scope.kind === "new-thread";
   const scopeProjectId =
-    scope.kind === "new-thread" || scope.kind === "side-chat" ? scope.projectId : null;
+    scope.kind === "new-thread" ? scope.projectId : null;
   const effectiveThreadId = scope.kind === "thread" ? scope.threadId : threadId;
   const views = useSyncExternalStore(viewWorkspace.subscribe, viewWorkspace.get);
   const shownThread = views.views.find(view => view.threadId === effectiveThreadId);
@@ -56,56 +54,12 @@ function AideVoiceButton() {
       reveal: () => navigate.openThreadPanel({ actionId: THREAD_WORKSPACE_ACTION, title: "Views", params: {} }),
     });
   }, [navigate, scope.kind, effectiveThreadId, threadId]);
-  const sidebarActions = experimental_useSidebarThreadActions();
   const state = useSyncExternalStore(voiceAgent.subscribe, voiceAgent.getState);
   const activity = useSyncExternalStore(voiceAgent.subscribe, voiceAgent.getActivity);
   const micSuspended = useSyncExternalStore(voiceAgent.subscribe, voiceAgent.getMicSuspended);
-  // Shortcut hints for the tooltips. This button is mounted on nearly every
-  // page, so it also keeps the content-script mirror in step with the config.
-  useShortcutSync();
   const shortcuts = useShortcuts();
   const toggleHint = shortcutLabel(shortcuts.toggle, MAC);
   const muteHint = shortcutLabel(shortcuts.mute, MAC);
-
-  // Global exclusivity: when any window starts a call, all others stop theirs.
-  useRealtime("voice-call", (payload) => {
-    const nonce = (payload as { nonce?: unknown } | null)?.nonce;
-    if (typeof nonce === "string") voiceAgent.onCallStarted(nonce);
-  });
-
-  // CLI mute control: bb handsfree mute|unmute broadcasts on this channel.
-  useRealtime("voice-mute", (payload) => {
-    const muted = (payload as { muted?: unknown } | null)?.muted;
-    if (typeof muted === "boolean") voiceAgent.setMuted(muted);
-  });
-
-  // Cross-surface presence: mirror a call owned by another realm so this pill
-  // reflects it, and relay stop/mute back to whichever realm owns the call.
-  useRealtime("voice-presence", (payload) => voiceAgent.ingestPresence(payload));
-  useRealtime("voice-command", (payload) => voiceAgent.applyVoiceCommand(payload));
-  useRealtime("voice-presence-query", () => voiceAgent.answerPresenceQuery());
-
-  // Catch up immediately when this surface mounts (e.g. a realm rebuilt after
-  // navigation), rather than waiting up to a heartbeat to learn a call is live.
-  useEffect(() => voiceAgent.requestPresence(), []);
-
-  // Thread-event notifications (digested; disabled via `notifications` setting).
-  useRealtime("aide-thread-event", (payload) => {
-    const event = payload as {
-      kind?: unknown;
-      threadId?: unknown;
-      title?: unknown;
-      detail?: unknown;
-    } | null;
-    if (typeof event?.kind === "string" && typeof event.threadId === "string" && typeof event.title === "string") {
-      voiceAgent.enqueueThreadEvent({
-        kind: event.kind,
-        threadId: event.threadId,
-        title: event.title,
-        detail: typeof event.detail === "string" ? event.detail : null,
-      });
-    }
-  });
 
   // Keep the singleton pointed at the freshest surface: after navigation the
   // new composer's button mounts and rebinds, so "this thread" and composer
@@ -115,16 +69,16 @@ function AideVoiceButton() {
       rpc,
       context: { threadId: effectiveThreadId, projectId: effectiveProjectId, onNewThreadScreen },
       composer: {
-        setText: (text) => composer.setText(text),
-        updateText: (updater) => composer.updateText(updater),
+        setText: (text) => composer.replace({ text, mentions: [] }),
+        updateText: (updater) => composer.replace((current) => ({ text: updater(current.text), mentions: current.mentions })),
       },
       openNewThread: (targetProjectId) =>
-        sidebarActions.openNewThread({
+        navigate.toCompose({
           ...(targetProjectId ? { projectId: targetProjectId } : {}),
           focusPrompt: true,
         }),
     });
-  }, [rpc, composer, effectiveThreadId, effectiveProjectId, onNewThreadScreen, sidebarActions]);
+  }, [rpc, composer, effectiveThreadId, effectiveProjectId, onNewThreadScreen, navigate]);
 
   const live = state === "live";
   const muted = state === "muted";
@@ -221,100 +175,6 @@ function AideVoiceButton() {
   );
 }
 
-/**
- * Persistent voice bar pinned to the top of the sidebar thread area (between
- * the plugin nav rows and the Threads list). State-driven, so every button
- * reflects the live call — the reason we use `experimental_threadList` rather
- * than the state-blind footer-action slot.
- */
-function SidebarVoiceBar() {
-  const state = useSyncExternalStore(voiceAgent.subscribe, voiceAgent.getState);
-  const activity = useSyncExternalStore(voiceAgent.subscribe, voiceAgent.getActivity);
-  const live = state === "live";
-  const muted = state === "muted";
-  const active = live || muted;
-  const shortcuts = useShortcuts();
-  const toggleHint = shortcutLabel(shortcuts.toggle, MAC);
-  const muteHint = shortcutLabel(shortcuts.mute, MAC);
-  const speaking = activity === "aide";
-  const listening = activity === "you";
-  // Same neutral-chrome + activity-color scheme as the composer pill: color
-  // marks who has the floor, everything else stays theme-neutral.
-  const activityColor = speaking
-    ? "text-[color:var(--success,#6faf76)]" // Aide
-    : listening
-      ? "text-foreground" // you
-      : "text-muted-foreground";
-  const label =
-    state === "idle"
-      ? "Talk to Aide"
-      : state === "connecting"
-        ? "Connecting…"
-        : speaking
-          ? "Aide speaking…"
-          : listening
-            ? "Listening…"
-            : muted
-              ? "Muted"
-              : "Live";
-  return (
-    <div className="flex shrink-0 items-center gap-1.5 border-b border-border bg-background px-2 py-1.5">
-      <button
-        type="button"
-        aria-label={active ? "Stop Aide voice agent" : "Start Aide voice agent"}
-        title={`${active ? "Stop Aide" : "Talk to Aide"} (${toggleHint})`}
-        onClick={() => voiceAgent.toggleFromSurface()}
-        className={cn(
-          "flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-2 text-xs font-medium transition-colors",
-          active
-            ? "bg-accent"
-            : "text-muted-foreground hover:bg-accent hover:text-foreground",
-          state === "connecting" && "animate-pulse",
-        )}
-      >
-        <span className={cn("flex items-center gap-1.5", active && activityColor)}>
-          <WaveformIcon live={speaking || listening} />
-          {label}
-        </span>
-      </button>
-      {active ? (
-        <button
-          type="button"
-          aria-label={muted ? "Unmute Aide microphone" : "Mute Aide microphone"}
-          title={`${muted ? "Unmute" : "Mute"} (${muteHint})`}
-          onClick={() => voiceAgent.toggleMuteFromSurface()}
-          className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-md border border-border transition-colors",
-            muted
-              ? "text-destructive hover:bg-destructive/15"
-              : "text-muted-foreground hover:bg-accent hover:text-foreground",
-          )}
-        >
-          <MicIcon slashed={muted} />
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * Sidebar thread list with the voice bar above BB's own list. The bar is a
- * fixed-height flex child; `Original` gets the remaining height in a scrollable
- * box (`min-h-0` lets it shrink so the scroll region is bounded, not overlapping
- * the bar). `overflow-y-auto` — not `hidden` — so a list that scrolls via its
- * parent still scrolls.
- */
-function ThreadListWithVoiceBar({ Original }: PluginThreadListProps) {
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <SidebarVoiceBar />
-      <div className="relative min-h-0 flex-1 overflow-y-auto pb-6">
-        <Original />
-      </div>
-    </div>
-  );
-}
-
 /** Trailing accessory on the Aide sidebar row: a live indicator with duration. */
 function SidebarLiveIndicator() {
   const state = useSyncExternalStore(voiceAgent.subscribe, voiceAgent.getState);
@@ -397,13 +257,6 @@ export default definePluginApp((app) => {
       },
     ] : [],
   });
-  // --- Global surface trial: multiple always-reachable triggers for the same
-  // singleton call. All are pure toggles; the composer button owns the binding.
-  // Persistent voice bar above the Threads list. A component slot, so buttons
-  // reflect live call state (unlike the footer-action / command-palette slots).
-  // Optional: a voice bar above the thread list, for anyone who wants an
-  // always-visible control. Off by default is not possible (registering
-  // activates it), but users can pin BB's list under Settings → Appearance.
   app.slots.commandPaletteAction({
     id: "toggle-voice",
     title: "Handsfree: start/stop voice",
@@ -415,11 +268,13 @@ export default definePluginApp((app) => {
     isAvailable: () => voiceAgent.getState() === "live" || voiceAgent.getState() === "muted",
     run: () => voiceAgent.toggleMuteFromSurface(),
   });
-  app.slots.experimental_threadList({
-    id: "voice-bar",
-    title: "Handsfree voice bar",
-    description: "Adds a persistent voice control bar above the thread list.",
-    component: ThreadListWithVoiceBar,
+  app.slots.experimental_appOverlay({ id: "voice-runtime", component: VoiceAppOverlay });
+  if (clientDescriptor.mobile) app.experimental_sidebarFooter.register({
+    id: "voice-controls",
+    kind: "disclosure",
+    label: "Handsfree",
+    icon: "AudioLines",
+    component: VoiceControls,
   });
   // The session deliberately outlives any component, so tie it to the plugin
   // frontend generation instead: on reload/disable the old bundle's singleton

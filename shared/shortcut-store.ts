@@ -78,11 +78,6 @@ export function useShortcuts(): Shortcuts {
   return useSyncExternalStore(shortcutStore.subscribe, shortcutStore.get);
 }
 
-/**
- * Pull the bindings from the kv config and keep them fresh across windows via
- * the `config-changed` signal. Mounted from the composer button, which is on
- * nearly every page, so the content-script listener sees edits promptly.
- */
 export function useShortcutSync() {
   const rpc = useRpc<typeof rpcContract>();
   useEffect(() => {

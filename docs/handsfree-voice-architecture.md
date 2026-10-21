@@ -14,7 +14,8 @@ This is the shared vocabulary and how it actually works. For behaviors, see
 - **Realm** — an isolated JavaScript world (own globals and memory), like a
   browser tab. Two realms share nothing directly.
 - **Surface** — a place the plugin renders: the composer button, the sidebar
-  bar, the Handsfree page. bb renders each surface in its **own realm**.
+  footer disclosure, the Handsfree page. Surfaces from one loaded plugin module
+  share its singleton; a surface is not itself a separate realm.
 - **Client** — one connected bb app instance: the desktop app, or a phone
   viewing over bb-connect. One client hosts several surfaces/realms.
 - **WebRTC call** — the live audio connection between one client's microphone and
@@ -31,18 +32,18 @@ This is the shared vocabulary and how it actually works. For behaviors, see
   Addresses presence and commands to one specific call.
 - **clientId / realmId** — ids we mint for observability. `clientId` persists in
   localStorage (stable per device/browser); `realmId` is fresh per realm load
-  (identifies one surface instance).
+  (identifies one loaded module instance).
 
 ## One call, one realm
 
 A WebRTC call is three physical things — a network connection, the microphone, an
 audio element — held by JS objects in a single realm. They can't move to another
-realm. So the surface you press "start" on owns the call; other surfaces can only
-watch it and relay control. This one fact drives everything below.
+realm. Controls sharing that module act directly on its singleton. Controls in
+other realms mirror its state and relay commands to the owner.
 
-Surfaces are separate realms even on one device (observed: distinct realmIds per
-client), so a plain module singleton is **not** shared across them — each surface
-gets its own instance.
+Separate windows or native webviews may load separate module instances. A single
+realm can contain composer, page, and footer controls without creating another
+call owner.
 
 ## Cross-surface state
 
@@ -60,8 +61,29 @@ surface "broadcasts" by calling an RPC that publishes.
 - Result: composer pill, sidebar, and page all reflect and control the one live
   call, whichever surface started it.
 
-Coarse only: who's-speaking isn't broadcast (too chatty); it shows on the owner
-surface.
+Coarse only: who's-speaking isn't broadcast (too chatty); it shows on surfaces sharing the owner instance.
+
+## Persistent runtime and temporary controls
+
+The all-client `experimental_appOverlay` mounts outside route contents. It owns
+route fallback bindings, shortcut synchronization, and the six global channels:
+`voice-call`, `voice-mute`, `voice-presence`, `voice-command`,
+`voice-presence-query`, and `aide-thread-event`. Binding is installed before the
+initial presence query. Composer and page controls read the same store; the page
+alone retains `aide-log` for history refresh.
+
+Composer `bind()` sources outrank fallback sources. The overlay supplies RPC,
+current route context, and `useBbNavigate().toCompose()` without claiming a draft.
+The page can keep a fallback; the last composer unmount leaves fallback tools
+available. Draft edits still require a matching composer, and visible mobile
+workspace context retains its existing precedence.
+
+Mobile registers `experimental_sidebarFooter` with `kind: "disclosure"`. The host
+unmounts closed content, so that content only reads state and invokes surface
+controls. Closing it, hiding the sidebar, or changing routes does not stop a
+call. Plugin-generation disposal and `pagehide` still release owned resources.
+No thread-list replacement is registered. BB 0.46.1 / SDK 0.6.49 is the minimum
+verified baseline for these surfaces; older runtimes are not claimed.
 
 ## Client, device, and realtime scope
 
@@ -114,15 +136,15 @@ targeting is a bb-native gap (see Known limitations).
 ## Observability
 
 The SDK exposes no client/device id, so we mint our own and stamp it on events and
-presence: `clientId` (device), `realmId` (surface), plus a one-time device
+presence: `clientId` (device), `realmId` (loaded instance), plus a one-time device
 descriptor (platform, browser, runtime, raw user-agent) on `client.hello`. Every
-event is then attributable to a device and surface — which is how the mobile bugs
+event is then attributable to a device and realm — which is how the mobile bugs
 were diagnosed. Suspensions log `mic.suspend.teardown {cause}` naming the tool
 that triggered them, so a mis-classified navigating tool self-reports.
 
 ## Known limitations
 
-- **No shared/background realm** for plugins — the call is trapped in a
-  backgroundable surface. A shared context would remove the need for nav-gating.
+- **No background audio service** — a persistent overlay outlives route contents,
+  but its window/webview can still be backgrounded by the OS.
 - **No per-client navigation targeting** — `threads.open` hits all windows.
   Needed for the "phone is the mic, desktop is the driven screen" handoff model.
