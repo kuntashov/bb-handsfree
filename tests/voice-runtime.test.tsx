@@ -66,6 +66,7 @@ test("cold routes install a usable binding before initial presence and synchroni
     await overlay.behavior.emitRealtime("config-changed", {});
     assert.equal(overlay.inspection.rpcCalls.filter(call => call.method === "getConfig").length, 2);
     assert.equal(voiceAgent.getState(), "idle");
+    assert.equal(within(overlay.container).queryByRole("button", { name: /Handsfree:/ }), null);
     assert.equal(overlay.inspection.rpcCalls.some(call => call.method === "createCall"), false);
   } finally { overlay.lifecycle.unmount(); }
 });

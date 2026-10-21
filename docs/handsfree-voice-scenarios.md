@@ -9,13 +9,35 @@ in a live call; on desktop the call survives navigation and these don't trigger.
 
 ## 1. Use one call across surfaces (one device)
 
-Start a call on the Handsfree page, then move to a thread. The composer pill and
-sidebar show the same live call with a ticking duration, and can mute/stop it.
+Start a call on the Handsfree page, then move to a thread. The composer pill,
+desktop orb, or mobile sidebar-footer disclosure reflects the same call and can
+mute/stop it. Existing composer/page controls remain available.
 
 - **Ideal:** every surface reflects and controls the one call.
-- **Under the hood:** the page realm owns the call; other realms mirror its
-  presence broadcast and relay controls by nonce. On one device the microphone is
-  shared hardware, so you keep talking regardless of which surface is on screen.
+- **Under the hood:** surfaces sharing the loaded plugin module read the same
+  singleton. Separate windows/webviews may mirror presence and relay controls by
+  nonce. The persistent overlay retains route bindings and subscriptions when
+  temporary controls close; changing surfaces does not transfer the microphone.
+
+## Move the desktop orb or hide controls
+
+Click the orb to reveal controls, or drag it out of the way. It starts at the
+bottom-right; a completed drag saves a browser-local position. Resize keeps it
+reachable. Cancelled drags return to the previous position. The orb stays static
+while off and shimmers while connected, even when muted; reduced motion makes it
+static. Connecting, muted, and mic-paused states have explicit labels/icons.
+
+- **Ideal:** controls stay reachable without changing the call by opening them.
+- **Under the hood:** movement beyond 6 px becomes a captured drag; only a
+  completed drag persists validated normalized coordinates. Controls flip and
+  scroll within small viewports. Transparent space passes input through to BB.
+  Motion follows coarse call state, without an audio analyser.
+
+On mobile there is no floating orb. Open **Handsfree** below the normal sidebar
+thread list. Closing the disclosure or hiding the sidebar keeps voice running;
+press **Stop** to end it (**Cancel** during connection). Enter/Space activates the
+desktop trigger; Escape closes its controls and returns focus to it. Composer,
+page, CLI, and shortcut controls still act on the same call.
 
 ## 2. Control a call from another surface or device
 

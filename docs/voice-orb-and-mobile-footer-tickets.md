@@ -33,7 +33,7 @@ HF-1 delivers a complete mobile flow and persistent voice runtime. HF-2 adds the
 
 ## HF-2 — Add the draggable desktop orb and finish integration evidence
 
-**Status:** ready for implementation; HF-1 integrated and reviewed. **Depends on:** HF-1.
+**Status:** implemented locally; browser verification and independent review pending. HF-1 integrated and reviewed. **Depends on:** HF-1.
 
 **User outcome:** On desktop I see a static iridescent orb while voice is off, active iridescence while enabled, and accessible controls when I click it. I can drag it away from content; its position restores and stays reachable as the viewport changes.
 
@@ -59,3 +59,11 @@ HF-1 delivers a complete mobile flow and persistent voice runtime. HF-2 adds the
 - After reviewer fixes, all six registration/runtime tests and typecheck passed. Independent Standards and Spec reviewers accepted the revised change with no open findings.
 - Isolated Chrome harness using actual app registrations, components, SDK context/realtime, and built CSS confirmed all-client overlay, mobile-only footer, no thread-list replacement, fallback-before-presence, and close/reopen with remote mute. Voice state was simulated; no microphone or paid API call.
 - Exact target-host resolver was exercised: Automatic and pinned standard list select the bundled list. An obsolete explicit Handsfree pin needs the documented reset. Native footer placement/list scrolling, real audio, and mobile OS behavior remain unverified.
+
+## HF-2 local acceptance evidence
+
+- Local implementation base: `b234560da3158fa1252463ef6c6c2023fe0202dd`; desktop presentation reuses the persistent HF-1 overlay and shared controls/status. Runtime subscriptions, startup and server audio paths are unchanged.
+- `node --import tsx --test tests/voice-orb*.test.*`: eight focused tests cover validated storage/geometry, disclosure actions and Escape focus, pointer threshold/offset/persistence/remount/resize, cancellation/lost capture/pointer filtering, blocked storage, and owner mic-paused/failed-start status through fake media.
+- Red/green: original overlay lacked the desktop trigger; initial drag test failed without capture; geometry contracts failed before helpers existed. Removing cancellation rollback made its behavioral test fail (`188px` versus restored `728px`); restoring source returned it to green.
+- Final `npm test`: **95/95 passed**. `npm run typecheck`, `bb plugin build .`, and `git diff --check` passed. Built metadata records SDK **0.6.49** and BB **0.46.1**.
+- Browser screenshots, real Enter/Space activation, decorative motion/reduced motion, and click/scroll pass-through await the parent's isolated Chrome harness. JSDOM confirms synthetic events/state only. Native host footer placement/list scrolling, real audio, and mobile OS backgrounding remain outside this local evidence. No production install/reload, GitHub publication, preference mutation, or paid call occurred.

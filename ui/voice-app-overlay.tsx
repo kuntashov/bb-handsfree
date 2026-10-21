@@ -1,7 +1,9 @@
-import { useEffect } from "react";
+import React, { useEffect } from "react";
 import { useBbContext, useBbNavigate, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../server";
 import { voiceAgent } from "../voice/agent";
+import { clientDescriptor } from "../shared/client-identity";
+import { VoiceOrb } from "./voice-orb";
 import { useShortcutSync } from "../shared/shortcut-store";
 
 export function VoiceAppOverlay() {
@@ -43,5 +45,5 @@ export function VoiceAppOverlay() {
   });
   useEffect(() => voiceAgent.requestPresence(), []);
 
-  return null;
+  return clientDescriptor.mobile ? null : <VoiceOrb />;
 }

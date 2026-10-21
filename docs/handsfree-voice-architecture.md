@@ -13,8 +13,8 @@ This is the shared vocabulary and how it actually works. For behaviors, see
 
 - **Realm** — an isolated JavaScript world (own globals and memory), like a
   browser tab. Two realms share nothing directly.
-- **Surface** — a place the plugin renders: the composer button, the sidebar
-  footer disclosure, the Handsfree page. Surfaces from one loaded plugin module
+- **Surface** — a place the plugin renders: the desktop orb, composer button, sidebar
+  footer disclosure, and Handsfree page. Surfaces from one loaded plugin module
   share its singleton; a surface is not itself a separate realm.
 - **Client** — one connected bb app instance: the desktop app, or a phone
   viewing over bb-connect. One client hosts several surfaces/realms.
@@ -42,7 +42,7 @@ realm. Controls sharing that module act directly on its singleton. Controls in
 other realms mirror its state and relay commands to the owner.
 
 Separate windows or native webviews may load separate module instances. A single
-realm can contain composer, page, and footer controls without creating another
+realm can contain composer, page, and orb or footer controls without creating another
 call owner.
 
 ## Cross-surface state
@@ -84,6 +84,25 @@ controls. Closing it, hiding the sidebar, or changing routes does not stop a
 call. Plugin-generation disposal and `pagehide` still release owned resources.
 No thread-list replacement is registered. BB 0.46.1 / SDK 0.6.49 is the minimum
 verified baseline for these surfaces; older runtimes are not claimed.
+
+Desktop renders `VoiceOrb` inside that same overlay; mobile renders no orb,
+including on iPad. Narrow desktop windows retain the orb. `VoiceControls` and
+`useVoiceStatus` provide the shared disclosure actions and coarse state. Opening
+or closing either disclosure does not start, stop, or transfer a call.
+
+The orb uses only coarse call state for decorative motion: idle is static,
+connecting has a dashed boundary, and live/muted shimmer continuously unless
+reduced motion is requested. Muted and mic-paused states have explicit labels and
+a slashed microphone icon. There is no audio analyser or additional capture path.
+
+`voice-orb-position.ts` validates browser-local versioned normalized coordinates
+and computes bounded orb/control geometry. A primary-pointer movement beyond
+6 px becomes a captured drag; successful release saves the position. Cancel or
+lost capture restores the original position without a write. Resize recomputes
+from normalized coordinates. The 56 px orb starts bottom-right with a preferred
+16 px margin; small viewports reduce the margin/size and scroll bounded controls.
+Only the orb and panel intercept input. Escape closes controls and returns focus;
+all actions work without dragging.
 
 ## Client, device, and realtime scope
 

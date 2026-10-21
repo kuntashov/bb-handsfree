@@ -1,14 +1,19 @@
-import { useSyncExternalStore } from "react";
+import React, { useSyncExternalStore } from "react";
 import { voiceAgent } from "../voice/agent";
 import { MicIcon, StopIcon, WaveformIcon } from "./voice-chrome";
 
-export function VoiceControls() {
+export function useVoiceStatus() {
   const state = useSyncExternalStore(voiceAgent.subscribe, voiceAgent.getState);
   const micSuspended = useSyncExternalStore(voiceAgent.subscribe, voiceAgent.getMicSuspended);
   const muted = state === "muted";
   const connecting = state === "connecting";
   const active = state === "live" || muted;
   const label = connecting ? "Connecting…" : micSuspended ? "Mic paused" : muted ? "Muted" : active ? "Connected" : "Voice off";
+  return { state, muted, connecting, active, micSuspended, label };
+}
+
+export function VoiceControls() {
+  const { state, muted, connecting, active, label } = useVoiceStatus();
   const buttonClass = "inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-border bg-background px-3 text-sm text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
   return (

@@ -1,7 +1,7 @@
 # Handsfree 🎙️
 
-**Talk to bb.** Handsfree adds a voice agent to [bb](https://getbb.app): click
-the little waveform button in the composer, start talking, and an assistant
+**Talk to bb.** Handsfree adds a voice agent to [bb](https://getbb.app): open
+the desktop orb or mobile sidebar-footer controls, press Start, and an assistant
 with real control over bb does the work — finds threads, puts them on screen,
 messages your coding agents, kicks off new work, and reads results back to
 you.
@@ -18,19 +18,26 @@ you.
    bb plugin reload handsfree
    ```
 
-2. Open any thread (or the New thread screen) in bb. Next to the mic button
-   in the composer you'll see a **circle with a waveform**.
+2. On desktop, click the iridescent orb at the bottom-right to reveal controls.
+   On mobile, open **Handsfree** in the sidebar footer below the normal thread list.
 
-3. Click it. Allow microphone access the first time. When the bars start
-   dancing, you're live — just talk. Click again to hang up.
+3. Press **Start** and allow microphone access the first time. Use **Mute/Unmute**
+   for the microphone and **Stop** to end the call (**Cancel** while connecting).
+   Opening or closing these controls keeps the current call unchanged.
 
-The button has three states:
+The desktop orb is static while voice is off, has a dashed boundary while
+connecting, and gently shimmers while connected, including when muted. Its icon
+and accessible label distinguish muted or paused microphone states; the open
+controls show the current status in text. Motion follows call state, without
+sampling audio loudness, and stops with reduced-motion preferences.
 
-| Button | Meaning |
-|---|---|
-| Still bars | Idle — click to start |
-| Pulsing outline | Connecting |
-| Animated bars | Live — it's listening; click to stop |
+Drag the orb to move it. Its position is saved in this browser/device and stays
+within the viewport after resizing. A small click opens controls; a drag only
+moves the orb. Use Enter/Space to open controls and Escape to close them and
+return focus. Closing controls never ends a call.
+
+The existing composer waveform button and Handsfree page controls remain
+available. The composer button starts/stops a call directly.
 
 Keyboard: **Cmd+Shift+H** (Ctrl+Shift+H on Windows/Linux) starts or stops a
 call from anywhere in bb; **Cmd+Shift+U** mutes/unmutes during a call. Both are
@@ -172,7 +179,9 @@ data channel) with no native helper — unlike its VS Code sibling
 ```text
 app.tsx            surface registration + composer binding
 ui/voice-app-overlay.tsx  persistent route fallback + realtime + shortcut sync
-ui/voice-controls.tsx     mobile sidebar-footer disclosure
+ui/voice-orb.tsx          draggable desktop orb and disclosure
+ui/voice-orb-position.ts  validated local position and viewport geometry
+ui/voice-controls.tsx     shared desktop/mobile disclosure controls
 voice/agent.ts     WebRTC session, data channel, tool dispatch (voice/ modules)
 ui/voice-chrome.tsx  waveform button + session UI; ui/sessions-panel.tsx sessions view
 server.ts          API key + SDP exchange, bb tools via bb.sdk, `bb handsfree` CLI

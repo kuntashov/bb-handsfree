@@ -9,11 +9,17 @@ bb commands.
 ```mermaid
 flowchart TB
     subgraph browser["bb app: browser or webview"]
-        app["app.tsx<br/>Registers composer, sidebar, page, settings and shortcuts"]
+        app["app.tsx<br/>Registers overlay, mobile footer, composer, page and settings"]
         ui["ui/voice-chrome.tsx + ui/sessions-panel.tsx<br/>Call controls, session history and transcripts"]
+        overlay["ui/voice-app-overlay.tsx<br/>Persistent bindings, subscriptions and desktop VoiceOrb"]
+        controls["ui/voice-controls.tsx<br/>Shared orb / mobile footer controls"]
         agent["voice/agent.ts<br/>Call lifecycle, WebRTC, tool dispatch and presence"]
         views["shared/view-workspace.ts + ui/companion.tsx<br/>Mobile thread drawer and embedded ThreadChat"]
         settings["settings-sections.tsx<br/>Model, voice, behavior, audio and shortcuts"]
+        app --> overlay
+        app --> controls
+        overlay <--> agent
+        controls <--> agent
         app --> ui
         app --> settings
         ui <--> agent
@@ -39,14 +45,15 @@ flowchart TB
     server <-->|"Authenticated SDP call setup"| openai
     settings <-->|"Configuration RPC"| server
     ui <-->|"Session history RPC"| server
-    bus -.->|"Subscriptions in each surface"| agent
+    bus -.->|"Persistent overlay subscriptions"| agent
     bus -.->|"Refresh history"| ui
     cli["bb handsfree<br/>live, read, usage, stop, mute, unmute"] --> server
 ```
 
-The browser box groups frontend responsibilities, not a shared JavaScript
-instance. Each bb surface has its own isolated JavaScript context, called a
-realm, and its own `voiceAgent` instance.
+The browser box groups frontend responsibilities. Surfaces from one loaded
+plugin module share its `voiceAgent` singleton. Separate windows/webviews can
+load separate JavaScript realms with their own instances; those mirror call
+state through the backend. A surface is not itself a separate realm.
 
 ## One spoken request
 
@@ -92,7 +99,7 @@ from the call. Desktop thread focus uses server-side navigation.
 flowchart LR
     owner["Owner realm<br/>Holds microphone, peer connection and audio playback"]
     server["server.ts<br/>RPC handlers publish to bb.realtime"]
-    mirror["Other surfaces and connected devices<br/>Mirror call state and relay controls"]
+    mirror["Other realms and connected devices<br/>Mirror call state and relay controls"]
 
     owner -->|"Presence RPC: state changes and heartbeat"| server
     server -->|"voice-presence"| mirror
@@ -100,14 +107,17 @@ flowchart LR
     server -->|"voice-command"| owner
 ```
 
-Only the owner holds the audio connection. Other surfaces cannot take over its
-microphone. A new call ends the previous call through a `voice-call` broadcast.
+Only the owner holds the audio connection. Controls in that module share it;
+other realms mirror it and cannot take over its microphone. A new call ends the
+previous call through a `voice-call` broadcast.
 The bus connects clients of one bb backend, not independent bb installations.
 
 ## Supporting files
 
 | Files | Responsibility |
 | --- | --- |
+| `ui/voice-orb.tsx`, `ui/voice-orb-position.ts` | Desktop orb/disclosure, validated browser-local drag position and viewport bounds. |
+| `ui/voice-controls.tsx` | Shared disclosure status and Start/Cancel/Mute/Unmute/Stop actions; closing controls leaves the call running. |
 | `voice/tool-runner.ts` | Frontend tool dispatch: local tools, mobile drawer, RPC fallthrough. Owns the `Bindings` type. |
 | `voice/presence.ts` | `PresenceChannel`: cross-surface mirror, heartbeat, expiry, command relay. |
 | `voice/rtc-session.ts` | `SessionHandle`, ICE wait, `MicManager` (acquisition + suspend/recover). |
