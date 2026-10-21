@@ -1,0 +1,53 @@
+# Voice orb and mobile footer local tickets
+
+Implementation contract: [specification](./voice-orb-and-mobile-footer-spec.md), [decisions](./autonomous-decisions/voice-orb-and-mobile-footer.md), and [glossary](../GLOSSARY.md). These are local work records associated with [issue #41](https://github.com/swairshah/bb-handsfree/issues/41), not published tracker issues. Independent challenge precedes implementation.
+
+## Dependency graph and integration
+
+`HF-1 → HF-2`
+
+HF-1 delivers a complete mobile flow and persistent voice runtime. HF-2 adds the desktop flow on that runtime and completes documentation and integrated verification. There is no separate infrastructure or documentation-only ticket. Implement each on its own branch/worktree from the integration branch, review its acceptance evidence independently, then integrate in dependency order. Both target BB 0.46.1 / SDK 0.6.49; use npm commands in this standalone repository.
+
+## HF-1 — Restore the normal list and provide persistent runtime/mobile footer controls
+
+**Status:** ready after specification challenge. **Depends on:** none. **Unblocks:** HF-2.
+
+**User outcome:** On mobile I can open Handsfree in the sidebar footer, start/control voice, close the controls, and keep the call and its tools working. The normal thread list remains usable. All clients gain route-independent bindings and realtime delivery, ready for the desktop orb.
+
+**Scope and likely seams:** `app.tsx` registrations/runtime; extraction of a small shared voice runtime/control component if useful; `ui/sessions-panel.tsx` global subscription duplication; target SDK dependency/lockfile; focused registration/runtime/control tests. Preserve presenter and composer binding behavior. Use existing `voiceAgent.bindFallback`, surface methods, realtime validation, and lifecycle teardown; do not redesign agent/server internals.
+
+**Acceptance:**
+
+1. Remove `ThreadListWithVoiceBar`, its unused bar/type, and `experimental_threadList` registration. No `Original` use or user preference change remains. BB chooses and renders its normal list; mobile list scrolling and selection are unaffected.
+2. Register exactly one persistent app overlay on every client. It installs complete current-route fallback bindings and all six voice subscriptions listed in the spec, and synchronizes shortcuts without needing a composer. Initial presence query follows binding. Remove overlapping global session-control subscriptions and presence queries from both `AideVoiceButton` and `SessionsPanel`, keeping page-local `aide-log`. A desktop overlay may render nothing until HF-2.
+3. Composer bindings still win over fallback sources, including selected New thread project and embedded composer scope. Removing an old source cannot clobber a newer one; removing the last composer leaves the current fallback. Absent/unrelated composers still reject draft tools honestly.
+4. Register the actual SDK 0.6.49 experimental footer disclosure on mobile only. It shows state and applicable Start, Stop/Cancel, and Mute/Unmute actions. Existing desktop/mobile composer, Handsfree page, command palette, CLI/SDK, and mobile companion flow remain functional.
+5. Disclosure is presentation only. Close/unmount it and navigate without a composer: a mocked call keeps its identity/binding, receives `voice-call`, `voice-mute`, presence/command/query, and thread notices, then renders the latest state when reopened. No repeated global handling from composer/page/disclosure duplicates.
+6. Call cleanup remains attached to plugin-generation disposal and pagehide, not footer close, route changes, or composer cleanup. Remote stop/mute keeps the existing owner/mirror protocol; no server architecture change or paid call.
+7. Confirm exact overlay/footer/hooks contract against installed 0.6.49 and update SDK development dependency/lockfile. Do not assume the older pinned test package or a newer checkout proves compatibility.
+
+**Demonstration and verification:** Actual-app registration assertions for desktop/mobile; runtime tests with fake RPC/realtime proving bind/query order, composer priority and closed-disclosure delivery; mobile disclosure keyboard/state/control test; mobile browser smoke with mocked voice, scrolling the native list and closing/reopening controls. Run `npm test`, `npm run typecheck`, and a local `bb plugin build`. Record target SDK/version evidence and output, avoiding production install/reload.
+
+**Handoff:** Commit SHA, touched files, focused and full check results, mobile screenshot/evidence, and any limitations for the independent reviewer. Keep the desktop overlay component seam small enough for HF-2 to render the orb without creating another runtime.
+
+## HF-2 — Add the draggable desktop orb and finish integration evidence
+
+**Status:** ready after HF-1 integration and specification challenge. **Depends on:** HF-1.
+
+**User outcome:** On desktop I see a static iridescent orb while voice is off, active iridescence while enabled, and accessible controls when I click it. I can drag it away from content; its position restores and stays reachable as the viewport changes.
+
+**Scope and likely seams:** Desktop presentation in the persistent overlay; a compact orb/disclosure component; pure validated position/geometry helpers; plugin CSS using derived theme colors; focused pointer/keyboard/storage tests; README and relevant architecture/scenario documentation. Reuse HF-1's runtime and existing surface control methods. Do not add a second call owner or mobile floating controls.
+
+**Acceptance:**
+
+1. Render only for `!clientDescriptor.mobile`, including narrow desktop windows. Default to a 56 px orb bottom-right with 16 px preferred margin. Its click toggles controls and never toggles voice directly. Blank overlay area passes pointer events to BB.
+2. Idle is static; connecting is visibly pending with Cancel/Stop; live and muted have gentle iridescence, explicit distinct status and applicable Mute/Unmute/Stop controls. Owner mic suspension reads “Mic paused”; terminal failure follows existing feedback and idle state. Mirrors show known coarse state without inventing local speech or mic status.
+3. Drag after movement greater than 6 px with pointer capture and initial offset preserved. Click below threshold opens controls; drag release cannot open them. Cancellation/lost capture restores the pre-gesture position without activation or persistence. Ignore unrelated pointers/non-primary buttons; clean up capture/listeners.
+4. Restore only a valid versioned normalized position. Reject malformed/null/array/wrong-version/non-finite/non-numeric/out-of-range storage values. Storage read/write failures keep controls usable. Persist successful drag position locally without RPC/settings.
+5. Clamp after restore, drag, and viewport resize; handle zero travel and tiny viewports. Keep orb and open controls reachable, placing/flipping/bounding the panel independently and scrolling oversized content internally.
+6. Trigger and controls have labels, focus rings, sensible tab order, Enter/Space activation, expanded/control semantics, and Escape close/focus return. State is not color-only. Reduced motion disables new decorative animation; idle never animates. No amplitude analysis, new audio path, hard-coded palette, scoped-CSS framework, or code comments.
+7. Update README entry points and relevant `docs/handsfree-voice-architecture.md`, `docs/codebase-diagram.md`, and scenarios to distinguish surfaces sharing a module from separate realms. Explain mobile footer close versus call stop, desktop drag persistence, and unchanged composer/page controls. Keep documentation proportional and avoid a separate ticket.
+
+**Demonstration and verification:** Tests for storage/geometry boundaries and actual click/drag/cancel/resize/remount behavior; local/mirrored state and action tests; keyboard and reduced-motion checks. Browser screenshots with mocked state on light/dark desktop, a narrow desktop viewport, and mobile with no orb. Demonstrate pointer pass-through and control bounds. Run final `npm test`, `npm run typecheck`, and `bb plugin build`; retain existing context/mobile-view/CLI regressions. Use a local harness or temporary output; no production install/reload or paid voice calls.
+
+**Handoff and done:** Commit SHA, exact commands/results, screenshots or harness evidence, updated docs, and explicit verification limits. Independent standards/spec review has no unresolved blocking findings; integrate into `feat/voice-orb-and-mobile-footer`. Local completion does not publish, install, or alter the diagnostic list preference.
