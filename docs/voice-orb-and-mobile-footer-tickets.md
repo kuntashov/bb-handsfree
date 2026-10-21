@@ -10,7 +10,7 @@ HF-1 delivers a complete mobile flow and persistent voice runtime. HF-2 adds the
 
 ## HF-1 — Restore the normal list and provide persistent runtime/mobile footer controls
 
-**Status:** ready after specification challenge. **Depends on:** none. **Unblocks:** HF-2.
+**Status:** integrated and independently reviewed (commits `154c11c`, `6b31933`). **Depends on:** none. **Unblocks:** HF-2.
 
 **User outcome:** On mobile I can open Handsfree in the sidebar footer, start/control voice, close the controls, and keep the call and its tools working. The normal thread list remains usable. All clients gain route-independent bindings and realtime delivery, ready for the desktop orb.
 
@@ -33,7 +33,7 @@ HF-1 delivers a complete mobile flow and persistent voice runtime. HF-2 adds the
 
 ## HF-2 — Add the draggable desktop orb and finish integration evidence
 
-**Status:** ready after HF-1 integration and specification challenge. **Depends on:** HF-1.
+**Status:** ready for implementation; HF-1 integrated and reviewed. **Depends on:** HF-1.
 
 **User outcome:** On desktop I see a static iridescent orb while voice is off, active iridescence while enabled, and accessible controls when I click it. I can drag it away from content; its position restores and stays reachable as the viewport changes.
 
@@ -52,3 +52,10 @@ HF-1 delivers a complete mobile flow and persistent voice runtime. HF-2 adds the
 **Demonstration and verification:** Tests for storage/geometry boundaries and actual click/drag/cancel/resize/remount behavior; local/mirrored state and action tests; keyboard and reduced-motion checks. Browser screenshots with mocked state on light/dark desktop, a narrow desktop viewport, and mobile with no orb. Demonstrate pointer pass-through and control bounds. Run final `npm test`, `npm run typecheck`, and `bb plugin build`; retain existing context/mobile-view/CLI regressions. Use a local harness or temporary output; no production install/reload or paid voice calls.
 
 **Handoff and done:** Commit SHA, exact commands/results, screenshots or harness evidence, updated docs, and explicit verification limits. SDK/browser harness checks do not prove actual host footer placement or mobile OS backgrounding; state these gaps and distinguish host-source evidence from installed-host/real-device checks. Independent standards/spec review has no unresolved blocking findings; integrate into `feat/voice-orb-and-mobile-footer`. Local completion does not publish, install, or alter the diagnostic list preference.
+
+## HF-1 acceptance evidence
+
+- All 87 tests passed; typecheck and installed-BB plugin build passed with SDK 0.6.49 / BB 0.46.1 metadata.
+- After reviewer fixes, all six registration/runtime tests and typecheck passed. Independent Standards and Spec reviewers accepted the revised change with no open findings.
+- Isolated Chrome harness using actual app registrations, components, SDK context/realtime, and built CSS confirmed all-client overlay, mobile-only footer, no thread-list replacement, fallback-before-presence, and close/reopen with remote mute. Voice state was simulated; no microphone or paid API call.
+- Exact target-host resolver was exercised: Automatic and pinned standard list select the bundled list. An obsolete explicit Handsfree pin needs the documented reset. Native footer placement/list scrolling, real audio, and mobile OS behavior remain unverified.
