@@ -67,3 +67,35 @@ HF-1 delivers a complete mobile flow and persistent voice runtime. HF-2 adds the
 - Red/green: original overlay lacked the desktop trigger; initial drag test failed without capture; geometry contracts failed before helpers existed. Removing cancellation rollback made its behavioral test fail (`188px` versus restored `728px`); restoring source returned it to green.
 - Final `npm test`: **95/95 passed**. `npm run typecheck`, `bb plugin build .`, and `git diff --check` passed. Built metadata records SDK **0.6.49** and BB **0.46.1**.
 - Browser screenshots, real Enter/Space activation, decorative motion/reduced motion, and click/scroll pass-through await the parent's isolated Chrome harness. JSDOM confirms synthetic events/state only. Native host footer placement/list scrolling, real audio, and mobile OS backgrounding remain outside this local evidence. No production install/reload, GitHub publication, preference mutation, or paid call occurred.
+
+### HF-2 review fix: orb over the normal desktop sidebar
+
+The initial candidate `8fe940354b89b11df6edf29f427d0eed4836754d` allowed the host
+sidebar to cover the orb after dragging. Target `desktop-v0.46.1` source places
+`apps/app/src/components/ui/sidebar.tsx` at `z-10`; `PluginAppOverlays.tsx` supplies
+a `contents` wrapper without a layer. The shared UI dialog, dropdown-menu and
+popover components use `z-50`. The plugin overlay root now uses layer 40, above
+normal sidebar/content chrome and below host menus/dialogs. Its transparent area
+retains `pointer-events: none`.
+
+There is no permanent browser test runner in this npm repository. Retain this
+behavioral regression at the actual browser seam when using the isolated harness:
+
+1. Mount the actual app/SDK UI and built plugin CSS, with the sidebar fixture
+   positioned at layer 10 to match the target host. Drag the orb over the sidebar.
+2. At the orb center, require `document.elementFromPoint(...).closest(".handsfree-orb")`.
+   Clicking there must open controls; hit testing inside the panel must reach
+   its controls. This tests observable input delivery rather than a CSS value.
+3. Hit testing in sidebar space outside orb/controls must still reach the sidebar.
+   Place a temporary layer-50 fixture over the orb and require that fixture to
+   receive the hit, preserving host menu/dialog precedence.
+
+Red: `/tmp/handsfree-ui-check/browser run /tmp/handsfree-ui-check/accept-stacking.js`
+returned `Example thread 1`, `orbReceivesClick: false`, and failed before repair.
+After `bb plugin build .` and rebuilding the harness against `handsfree-hf2`, the
+same command passed with `orbReceivesClick: true`.
+`accept-stacking-boundaries.js` additionally passed control reachability,
+sidebar pass-through and layer-50 precedence. The eight focused orb tests and
+`git diff --check` also passed. These are Chrome fixture checks against actual
+plugin UI/built CSS, supported by exact target-host source evidence; they do not
+claim a production installation or native-host end-to-end verification.
