@@ -1,14 +1,29 @@
 export function installFakeVoiceMedia(navigator: Navigator) {
   const sent: { type: string; item?: { call_id?: string; output?: string }; [key: string]: unknown }[] = [];
-  const track = {
-    kind: "audio", enabled: true, muted: false, readyState: "live", onmute: null as (() => void) | null,
-    onunmute: null as (() => void) | null, onended: null as (() => void) | null,
+  const track: {
+    kind: string;
+    enabled: boolean;
+    muted: boolean;
+    readyState: string;
+    onmute: (() => void) | null;
+    onunmute: (() => void) | null;
+    onended: (() => void) | null;
+    stop(): void;
+  } = {
+    kind: "audio", enabled: true, muted: false, readyState: "live", onmute: null,
+    onunmute: null, onended: null,
     stop() { this.readyState = "ended"; },
   };
   const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
-  const channel = {
-    readyState: "open", onopen: null as (() => void) | null,
-    onmessage: null as ((message: { data: string }) => void) | null,
+  const channel: {
+    readyState: string;
+    onopen: (() => void) | null;
+    onmessage: ((message: { data: string }) => void) | null;
+    send(message: string): number;
+    close(): void;
+  } = {
+    readyState: "open", onopen: null,
+    onmessage: null,
     send: (message: string) => sent.push(JSON.parse(message)),
     close() { this.readyState = "closed"; },
   };

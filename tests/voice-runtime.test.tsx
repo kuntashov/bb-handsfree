@@ -11,6 +11,8 @@ import { loadPluginApp, mountPluginContentScripts, renderSlot, type CapturedPlug
 import { installFakeVoiceMedia } from "./support/fake-voice-media.ts";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost", pretendToBeVisual: true });
+const globals = { window: dom.window, document: dom.window.document, navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, AbortController: dom.window.AbortController, IS_REACT_ACT_ENVIRONMENT: true };
+const descriptors = Object.keys(globals).map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
 const directory = mkdtempSync(join(process.cwd(), ".handsfree-runtime-test-"));
 let app: CapturedPluginApp;
 let voiceAgent: typeof import("../voice/agent.ts").voiceAgent;
@@ -28,7 +30,7 @@ const rpc = {
 };
 
 before(async () => {
-  for (const [name, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, AbortController: dom.window.AbortController, IS_REACT_ACT_ENVIRONMENT: true })) {
+  for (const [name, value] of Object.entries(globals)) {
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   }
   Object.defineProperty(dom.window.navigator, "userAgent", { value: "Mozilla/5.0 (iPhone) Mobile Safari", configurable: true });
@@ -38,9 +40,16 @@ before(async () => {
   voiceAgent = module.voiceAgent;
   app = await loadPluginApp(module);
 });
-after(() => { dom.window.close(); rmSync(directory, { recursive: true, force: true }); });
+after(() => {
+  for (const [name, descriptor] of descriptors) {
+    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+    else Reflect.deleteProperty(globalThis, name);
+  }
+  dom.window.close();
+  rmSync(directory, { recursive: true, force: true });
+});
 
-function mountOverlay(context = { threadId: null as string | null, projectId: null as string | null }) {
+function mountOverlay(context: { threadId: string | null; projectId: string | null } = { threadId: null, projectId: null }) {
   return renderSlot(app.appOverlays[0], {}, { rpc, context });
 }
 
@@ -184,7 +193,9 @@ test("a simulated call survives closed controls and route/composer changes with 
     await tool("start_thread");
     assert.deepEqual(overlay.inspection.navigateCalls.at(-1), { method: "toCompose", options: { projectId: "project-b", focusPrompt: true } });
     await overlay.behavior.emitRealtime("voice-presence-query", {});
-    assert.equal(overlay.inspection.rpcCalls.some(call => call.method === "publishPresence" && (call.input as { nonce: string }).nonce === nonce), true);
+    const presenceInput = overlay.inspection.rpcCalls.filter(call => call.method === "publishPresence").at(-1)?.input;
+    assert.ok(presenceInput !== null && typeof presenceInput === "object" && "nonce" in presenceInput);
+    assert.equal(presenceInput.nonce, nonce);
     await overlay.behavior.emitRealtime("voice-mute", { muted: true });
     assert.equal(voiceAgent.getState(), "muted");
     assert.equal(media.track.enabled, false);

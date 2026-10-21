@@ -147,7 +147,8 @@ longer via `bb plugin config`).
 
 - **Missing thread list after upgrading?** If Appearance still selects the old
   Handsfree voice bar, select bb's Thread list (or Automatic). BB 0.46.1 keeps an
-  unavailable explicit provider selection; Handsfree does not change it.
+  unavailable explicit provider selection; Handsfree does not change it. One-time
+  CLI recovery: `bb settings ui set sidebar.threadListProvider thread-list/thread-list`.
 - **No button?** Composer actions hide in bb's compact layout — widen the
   window. Also check `bb plugin list` shows `handsfree … running`.
 - **"needs-configuration"** — set the API key (Quick start step 1).
