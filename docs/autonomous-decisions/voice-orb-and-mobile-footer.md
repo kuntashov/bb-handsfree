@@ -45,3 +45,10 @@ Consequence: positions stay local to browser/device. Narrow desktop windows reta
 
 Use surface for UI location, realm for JavaScript execution context, owner for WebRTC holder, mirror for remote state, binding for RPC/context and optional composer access, and disclosure for temporary controls. Correct relevant docs that conflate every surface with a separate realm without changing existing cross-client behavior.
 
+### Obsolete thread-list pin recovery
+
+Question: does removing the replacement registration restore the standard list for every saved provider choice?
+Evidence: target-host sources fetched under `/tmp/handsfree-host-contract/` (`plugin-replacement-preference.ts`, `plugin-slot-resolvers.ts`, and `threadListProvider.ts`) distinguish automatic selection from an explicit missing provider. Automatic selection or pinned `thread-list/thread-list` uses the standard list when no other replacement is selected; an explicit missing `handsfree/voice-bar` resolves to kind `owner`, which takes the host's missing-placeholder path rather than restoring that list.
+Choice: require normal-list verification with automatic or pinned bundled selection. Document one-time recovery for an obsolete pin: `bb settings ui set sidebar.threadListProvider thread-list/thread-list`. Do not run it automatically, migrate preferences, retain a replacement registration, or change BB. The current user already pinned standard.
+Consequence: removal fixes the plugin registration, but users retaining the obsolete explicit pin must switch provider once. This supersedes the earlier specification/challenge assumption of automatic recovery for that pin.
+
