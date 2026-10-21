@@ -63,9 +63,11 @@ checks requested providers and models against the selected machine before it
 starts the thread. If a project lives on several machines, it checks which one
 you want before starting work.
 
-A voice session is shared across all your bb windows and devices: the sidebar
-shows a live voice bar (with which device the session came through), and any
-window can pick it up or stop it.
+Voice controls in one loaded plugin share a singleton. Separate windows and
+webviews mirror the owner's call and can stop or mute it; opening controls does
+not transfer the microphone. On mobile, open **Handsfree** in the sidebar footer
+below the normal thread list. The disclosure shows Start, Cancel, Mute/Unmute,
+and Stop as appropriate. Closing it keeps the call and tools running.
 
 ## Mobile views beside the call
 
@@ -143,6 +145,9 @@ longer via `bb plugin config`).
 
 ## Troubleshooting
 
+- **Missing thread list after upgrading?** If Appearance still selects the old
+  Handsfree voice bar, select bb's Thread list (or Automatic). BB 0.46.1 keeps an
+  unavailable explicit provider selection; Handsfree does not change it.
 - **No button?** Composer actions hide in bb's compact layout — widen the
   window. Also check `bb plugin list` shows `handsfree … running`.
 - **"needs-configuration"** — set the API key (Quick start step 1).
@@ -159,12 +164,14 @@ never leaves the bb server, and no audio is stored by the plugin.
 ## For developers
 
 Architecture: bb's plugin frontend runs in a real browser context, so mic
-capture and playback live in `app.tsx` (getUserMedia + RTCPeerConnection +
+capture and playback live in `voice/` (getUserMedia + RTCPeerConnection +
 data channel) with no native helper — unlike its VS Code sibling
 [CodeAide](../CodeAide), which needs a Swift WebRTC binary.
 
 ```text
-app.tsx            composer button + sidebar voice bar
+app.tsx            surface registration + composer binding
+ui/voice-app-overlay.tsx  persistent route fallback + realtime + shortcut sync
+ui/voice-controls.tsx     mobile sidebar-footer disclosure
 voice/agent.ts     WebRTC session, data channel, tool dispatch (voice/ modules)
 ui/voice-chrome.tsx  waveform button + session UI; ui/sessions-panel.tsx sessions view
 server.ts          API key + SDP exchange, bb tools via bb.sdk, `bb handsfree` CLI
@@ -173,7 +180,9 @@ server.ts          API key + SDP exchange, bb tools via bb.sdk, `bb handsfree` C
 More detail: [docs/handsfree-voice-architecture.md](docs/handsfree-voice-architecture.md)
 and [docs/handsfree-voice-scenarios.md](docs/handsfree-voice-scenarios.md).
 
-Tool-call flow: model → data channel → `app.tsx` → plugin RPC `runTool` →
+Requires BB 0.46.1 or newer; development uses Plugin SDK 0.6.49.
+
+Tool-call flow: model → data channel → `voice/agent.ts` → plugin RPC `runTool` →
 `bb.sdk` → output back over the data channel (function_call_output +
 response.create).
 

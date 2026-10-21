@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   experimental_useAppPanel,
-  experimental_useSidebarThreadActions,
+  useBbNavigate,
   useBbContext,
   useRealtime,
   useRpc,
@@ -579,7 +579,7 @@ function useEscapeToClose() {
 export function SessionsPanel() {
   const rpc = useRpc<typeof rpcContract>();
   const { threadId, projectId } = useBbContext();
-  const sidebarActions = experimental_useSidebarThreadActions();
+  const navigate = useBbNavigate();
   const appPanel = experimental_useAppPanel();
   useEscapeToClose();
 
@@ -596,12 +596,12 @@ export function SessionsPanel() {
       rpc,
       context: { threadId: threadId ?? null, projectId: projectId ?? null, onNewThreadScreen: false },
       openNewThread: (targetProjectId) =>
-        sidebarActions.openNewThread({
+        navigate.toCompose({
           ...(targetProjectId ? { projectId: targetProjectId } : {}),
           focusPrompt: true,
         }),
     });
-  }, [rpc, threadId, projectId, sidebarActions]);
+  }, [rpc, threadId, projectId, navigate]);
 
   useEffect(() => viewWorkspace.registerPresenter({
     available: () => clientDescriptor.mobile && document.visibilityState !== "hidden",
@@ -703,17 +703,6 @@ export function SessionsPanel() {
     const sessionId = (payload as { sessionId?: unknown } | null)?.sessionId;
     if (selected && sessionId === selected) refetchEvents(selected);
   });
-
-  // Cross-surface presence: mirror a call owned by another realm so the console
-  // reflects it, and relay stop/mute from the console back to the owning realm.
-  useRealtime("voice-presence", (payload) => voiceAgent.ingestPresence(payload));
-  useRealtime("voice-command", (payload) => voiceAgent.applyVoiceCommand(payload));
-  useRealtime("voice-presence-query", () => voiceAgent.answerPresenceQuery());
-
-  // Catch up the moment the page mounts (e.g. a realm rebuilt after navigating
-  // back) instead of waiting up to a heartbeat — this is the "shows Talk to Aide
-  // over a live call, then flips to Connected a few seconds later" gap.
-  useEffect(() => voiceAgent.requestPresence(), []);
 
   // Auto-follow the transcript: after opening it, or when new events land while
   // you're already reading the bottom, snap to the latest — but if you've
