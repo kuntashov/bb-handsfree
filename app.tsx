@@ -10,6 +10,7 @@ import {
   definePluginApp,
   useBbContext,
   experimental_useAppPanel,
+  useBbNavigate,
   useComposer,
   useRpc,
 } from "@get-bb/plugin-sdk/app";
@@ -45,6 +46,7 @@ function AideVoiceButton() {
   const shownThread = views.views.find(view => view.threadId === effectiveThreadId);
   const effectiveProjectId = shownThread?.projectId ?? (effectiveThreadId === threadId ? projectId : null) ?? scopeProjectId;
   const panel = experimental_useAppPanel();
+  const navigate = useBbNavigate();
   const surface = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!clientDescriptor.mobile || scope.kind !== "thread" || scope.threadId !== threadId) return;
