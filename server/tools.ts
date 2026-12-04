@@ -4,6 +4,7 @@
 // so adding a tool means adding one entry here (frontend-local tools declare
 // `local: true` and have no `run`).
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { z } from "zod";
 import {
   THREAD_ERROR_EVENT_TYPES,
   THREAD_OUTCOME_EVENT_TYPES,
@@ -823,11 +824,26 @@ const TOOLS: ToolDef[] = [
       if (!environmentId) return "This thread has no environment, so there is no diff.";
       const environment = await bb.sdk.environments.get({ environmentId });
       const mergeBaseBranch = (environment as { mergeBaseBranch?: string | null }).mergeBaseBranch;
-      const diff = await bb.sdk.environments.diffFiles(
-        mergeBaseBranch
-          ? { environmentId, target: "all", mergeBaseBranch }
-          : { environmentId, target: "uncommitted" },
-      );
+      const diff = await bb.sdk.plugins.callRpc({
+        pluginId: "bb--git",
+        method: "files",
+        input: {
+          environmentId,
+          target: mergeBaseBranch
+            ? { type: "all", mergeBaseBranch }
+            : { type: "uncommitted" },
+          ignoreWhitespace: false,
+        },
+        outputSchema: z.object({
+          outcome: z.string(),
+          shortstat: z.string().optional(),
+          files: z.array(z.object({
+            path: z.string(),
+            additions: z.number(),
+            deletions: z.number(),
+          })).optional(),
+        }),
+      });
       // Like start_thread, show_diff both computes something useful AND
       // navigates (threads.open). Skip the navigation when the client asks
       // (focus:false) so a live mobile call isn't backgrounded — the diff
@@ -836,7 +852,7 @@ const TOOLS: ToolDef[] = [
         await bb.sdk.threads.open({ threadId, file: null }).catch(() => undefined);
       }
       if (diff.outcome !== "available") return `Diff not available (${diff.outcome}).`;
-      const files = diff.files.map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions }));
+      const files = (diff.files ?? []).map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions }));
       return JSON.stringify({ shortstat: diff.shortstat, files: files.slice(0, 50) });
     },
   },

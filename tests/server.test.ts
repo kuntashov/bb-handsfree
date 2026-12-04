@@ -50,7 +50,7 @@ test("automatic failure notifications resolve missing error details before reach
         id: "failed-thread",
         title: "Check model support",
         status: "error",
-        runtime: { displayStatus: "error" },
+        runtime: { displayStatus: "error", failure: null },
         visibility: "visible",
       }),
       error: null,

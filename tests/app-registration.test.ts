@@ -35,8 +35,8 @@ test("the actual app preserves standard threads and registers persistent runtime
       }
       assert.equal(app.composerCustomizations[0]?.actions?.[0]?.id, "voice-agent");
       assert.equal(app.contentScripts[0]?.id, "aide-voice-lifecycle");
-      assert.equal(page.fixedTabs?.length ?? 0, mobile ? 1 : 0);
-      assert.equal(app.threadPanelActions.some(action => action.id === "thread-workspace"), mobile);
+      assert.equal(app.tabs.filter(tab => tab.id === "companion" && tab.context.kind === "nav-panel").length, mobile ? 1 : 0);
+      assert.equal(app.tabs.some(tab => tab.id === "thread-workspace" && tab.context.kind === "thread"), mobile);
     }
   } finally {
     for (const [name, descriptor] of descriptors) {

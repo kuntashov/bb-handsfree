@@ -9,7 +9,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   definePluginApp,
   useBbContext,
-  useBbNavigate,
+  experimental_useAppPanel,
   useComposer,
   useRpc,
 } from "@get-bb/plugin-sdk/app";
@@ -20,7 +20,7 @@ import { VoiceAppOverlay } from "./ui/voice-app-overlay";
 import { VoiceControls } from "./ui/voice-controls";
 import { SessionsPanel } from "./ui/sessions-panel";
 import { viewWorkspace } from "./shared/view-workspace";
-import { COMPANION_TAB, CompanionTab, THREAD_WORKSPACE_ACTION } from "./ui/companion";
+import { COMPANION_TAB, CompanionTab, THREAD_WORKSPACE_TAB } from "./ui/companion";
 import { AudioSettings, BehaviorSettings, ModelsSettings, ShortcutsSettings } from "./ui/settings-sections";
 import { cn } from "@/lib/utils";
 import { AUDIO_DEVICE_STORAGE_KEY } from "./shared/audio-devices";
@@ -44,16 +44,16 @@ function AideVoiceButton() {
   const views = useSyncExternalStore(viewWorkspace.subscribe, viewWorkspace.get);
   const shownThread = views.views.find(view => view.threadId === effectiveThreadId);
   const effectiveProjectId = shownThread?.projectId ?? (effectiveThreadId === threadId ? projectId : null) ?? scopeProjectId;
-  const navigate = useBbNavigate();
+  const panel = experimental_useAppPanel();
   const surface = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!clientDescriptor.mobile || scope.kind !== "thread" || scope.threadId !== threadId) return;
     return viewWorkspace.registerPresenter({
       available: () => document.visibilityState !== "hidden" && !!surface.current &&
         !surface.current.closest("[data-handsfree-workspace]"),
-      reveal: () => navigate.openThreadPanel({ actionId: THREAD_WORKSPACE_ACTION, title: "Views", params: {} }),
+      reveal: () => panel.openTab({ tab: THREAD_WORKSPACE_TAB, title: "Views", params: {} }),
     });
-  }, [navigate, scope.kind, effectiveThreadId, threadId]);
+  }, [panel, scope.kind, effectiveThreadId, threadId]);
   const state = useSyncExternalStore(voiceAgent.subscribe, voiceAgent.getState);
   const activity = useSyncExternalStore(voiceAgent.subscribe, voiceAgent.getActivity);
   const micSuspended = useSyncExternalStore(voiceAgent.subscribe, voiceAgent.getMicSuspended);
@@ -230,13 +230,12 @@ export default definePluginApp((app) => {
     id: "aide-voice",
     actions: [{ id: "voice-agent", component: AideVoiceButton }],
   });
-  if (clientDescriptor.mobile) app.slots.threadPanelAction({
-    id: THREAD_WORKSPACE_ACTION,
+  if (clientDescriptor.mobile) app.slots.experimental_tab({
+    ...THREAD_WORKSPACE_TAB,
     title: "Handsfree mobile views",
     icon: "PanelRight",
     layout: "flush",
     component: CompanionTab,
-    run: context => { context.openPanel({ title: "Views", params: {} }); },
   });
   app.slots.navPanel({
     id: "sessions",
@@ -244,18 +243,14 @@ export default definePluginApp((app) => {
     icon: "AudioLines",
     path: "sessions",
     component: SessionsPanel,
-    experimental_sidebarAccessory: SidebarLiveIndicator,
-    // Registration is collected in each client: desktop keeps its original
-    // panel chrome, while mobile gains a call-safe drawer view.
-    fixedTabs: clientDescriptor.mobile ? [
-      {
-        ...COMPANION_TAB,
-        title: "Views",
-        icon: "PanelRight",
-        component: CompanionTab,
-        layout: "flush",
-      },
-    ] : [],
+    headerContent: SidebarLiveIndicator,
+  });
+  if (clientDescriptor.mobile) app.slots.experimental_tab({
+    ...COMPANION_TAB,
+    title: "Views",
+    icon: "PanelRight",
+    component: CompanionTab,
+    layout: "flush",
   });
   app.slots.commandPaletteAction({
     id: "toggle-voice",

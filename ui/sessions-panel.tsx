@@ -605,7 +605,7 @@ export function SessionsPanel() {
 
   useEffect(() => viewWorkspace.registerPresenter({
     available: () => clientDescriptor.mobile && document.visibilityState !== "hidden",
-    reveal: () => appPanel.openFixedTab({ surface: { kind: "current" }, tab: COMPANION_TAB }),
+    reveal: () => appPanel.openTab({ tab: COMPANION_TAB }),
   }), [appPanel]);
   const [sessions, setSessions] = useState<SessionRow[] | null>(null);
   const [hasMore, setHasMore] = useState(false);

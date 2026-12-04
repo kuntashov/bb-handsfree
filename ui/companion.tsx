@@ -2,14 +2,22 @@
 // Additional first-party renderers can join WorkspaceView when bb supports them.
 import React, { Component, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { ThreadChat } from "@get-bb/plugin-sdk/app";
-import type { ExperimentalPluginFixedTabReference } from "@get-bb/plugin-sdk/app";
 import { viewWorkspace } from "../shared/view-workspace";
 import { voiceAgent } from "../voice/agent";
 import { LiveCallControls } from "./voice-chrome";
 import { useDrawerViewport } from "../hooks/useDrawerViewport";
 
-export const COMPANION_TAB: ExperimentalPluginFixedTabReference = { panelId: "sessions", id: "companion" };
-export const THREAD_WORKSPACE_ACTION = "thread-workspace";
+export const COMPANION_TAB = {
+  id: "companion",
+  context: { kind: "nav-panel", panelId: "sessions" },
+  availability: "fixed",
+} as const;
+
+export const THREAD_WORKSPACE_TAB = {
+  id: "thread-workspace",
+  context: { kind: "thread" },
+  availability: "action",
+} as const;
 
 class ViewErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
