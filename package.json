@@ -1,14 +1,14 @@
 {
   "name": "bb-plugin-handsfree",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "type": "module",
   "scripts": {
     "test": "node --import tsx --test tests/*.test.ts tests/*.test.tsx",
     "typecheck": "tsc --noEmit"
   },
   "engines": {
-    "bb": ">=0.51.0",
-    "bbPluginSdk": ">=0.6.216 <0.7"
+    "bb": ">=0.52.0",
+    "bbPluginSdk": ">=0.6.255 <0.7"
   },
   "bb": {
     "name": "Handsfree",
@@ -28,7 +28,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@get-bb/plugin-sdk": "0.6.216",
+    "@get-bb/plugin-sdk": "0.6.255",
     "@pierre/diffs": "^1.2.9",
     "@radix-ui/react-alert-dialog": "^1.1.19",
     "@radix-ui/react-context-menu": "^2.3.3",
